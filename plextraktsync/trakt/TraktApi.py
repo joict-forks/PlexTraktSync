@@ -100,7 +100,10 @@ class TraktApi:
     @rate_limit()
     @retry()
     def watch_progress(self):
-        return WatchProgress(trakt.sync.get_playback())
+        # Never from the HTTP cache: a stale paused list would re-apply
+        # resume points that were finished or removed in the meantime.
+        with factory.session.cache_disabled():
+            return WatchProgress(trakt.sync.get_playback())
 
     @cached_property
     @rate_limit()
