@@ -1,0 +1,100 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: jorisdejosselin <joris@joict.nl>
+Date: Sun, 4 Oct 2026 18:45:19 +0200
+Subject: [PATCH 1/3] Resolve watch username filter from PLEX_USERNAME
+
+The username filter only needs to know the owner's own username, and
+plex-login already stores it in PLEX_USERNAME: login writes either
+account.username or the managed user chosen at setup, which is exactly
+what sessions report.
+
+Reading it from config avoids PlexApi.account, which constructs a
+MyPlexAccount (and calls switchHomeUser when PLEX_OWNER_TOKEN is set) on
+the first event, talking to plex.tv to learn a value already held
+locally.
+
+The plex.tv lookup stays as the fallback, so setups without a usable
+PLEX_USERNAME behave exactly as before. An e-mail address is treated as
+unusable: plex-login prompts for "username or e-mail" and the value can
+also arrive through the environment without being normalised by a login,
+and sessions never report an e-mail, so filtering on one would silently
+match nothing.
+---
+ README.md                                |  4 ++++
+ plextraktsync/config.default.yml         |  1 +
+ plextraktsync/watch/WatchStateUpdater.py | 28 +++++++++++++++++++++++-
+ 3 files changed, 32 insertions(+), 1 deletion(-)
+
+diff --git a/README.md b/README.md
+index 5949e2ba..997bf374 100644
+--- a/README.md
++++ b/README.md
+@@ -747,6 +747,10 @@ watch:
+   username_filter: true
+ ```
+ 
++The username to compare against is taken from `PLEX_USERNAME`, which
++`plextraktsync plex-login` fills in for you. Only if that is unset, or holds an
++e-mail address rather than a username, is it looked up from plex.tv instead.
++
+ To run `watch` command:
+ 
+ `plextraktsync watch`
+diff --git a/plextraktsync/config.default.yml b/plextraktsync/config.default.yml
+index 06ba0a8b..6ade9871 100644
+--- a/plextraktsync/config.default.yml
++++ b/plextraktsync/config.default.yml
+@@ -98,6 +98,7 @@ watch:
+   add_collection: false
+   remove_collection: false
+   # true to scrobble only what's watched by you, false for all your PMS users
++  # Your username is read from PLEX_USERNAME, falling back to a plex.tv lookup
+   username_filter: true
+   # Show the progress bar of played media in terminal
+   media_progressbar: true
+diff --git a/plextraktsync/watch/WatchStateUpdater.py b/plextraktsync/watch/WatchStateUpdater.py
+index 5a0c9d67..9296ff74 100644
+--- a/plextraktsync/watch/WatchStateUpdater.py
++++ b/plextraktsync/watch/WatchStateUpdater.py
+@@ -59,6 +59,32 @@ def is_owner_session(self) -> bool:
+         """Non-owner (shared-server) users authenticate via PLEX_ACCOUNT_TOKEN."""
+         return not self.config["PLEX_ACCOUNT_TOKEN"]
+ 
++    @cached_property
++    def configured_username(self) -> str | None:
++        """
++        The username to filter on, taken from config instead of plex.tv.
++
++        `plex-login` stores account.username here, or the managed user picked
++        during login, which is exactly the value sessions report. Reading it
++        avoids PlexApi.account, which builds a MyPlexAccount (and calls
++        switchHomeUser when PLEX_OWNER_TOKEN is set) just to learn a name we
++        already have locally.
++
++        Returns None when the value cannot be trusted to match a session
++        username, so the caller falls back to asking plex.tv:
++
++        - unset, e.g. credentials supplied purely via tokens
++        - an e-mail address: `plex-login` prompts for "username or e-mail" and
++          PLEX_USERNAME may be passed through the environment without ever
++          being normalised by a login. Sessions never report an e-mail, so
++          filtering on one would silently match nothing.
++        """
++        username = self.config["PLEX_USERNAME"]
++        if not username or "@" in username:
++            return None
++
++        return username
++
+     @property
+     def username_filter(self) -> str | None:
+         if not self.username_filter_enabled:
+@@ -69,7 +95,7 @@ def username_filter(self) -> str | None:
+ 
+         if self.plex.has_sessions():
+             # This must be a username, not email
+-            self.username_filter_value = self.plex.account.username
++            self.username_filter_value = self.configured_username or self.plex.account.username
+             self.username_filter_resolved = True
+             if self.sessions_probe_warned:
+                 self.logger.info("Sessions access recovered, username filter active")

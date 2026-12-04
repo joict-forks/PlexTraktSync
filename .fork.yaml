@@ -1,0 +1,23 @@
+# Managed by fork-keeper. Schema: https://github.com/jorisdejosselin/fork-keeper/blob/main/schema/fork.schema.json
+upstream: Taxel/PlexTraktSync
+why: >-
+  Upstream resolves the watch username filter by looking the user up on
+  plex.tv, which fails for our server and leaves a choice between a broken
+  listener and syncing other users' plays. We read it from PLEX_USERNAME
+  instead, and only apply Trakt playback progress that is newer than Plex's.
+image:
+  platforms: [linux/amd64]
+  build_args:
+    APP_VERSION: "{release}"
+patches:
+  - file: 0001-watch-username-filter-from-plex-username.patch
+    why: Resolve the watch username filter from PLEX_USERNAME instead of a plex.tv lookup.
+    upstream: https://github.com/Taxel/PlexTraktSync/pull/2600
+  - file: 0002-test-watch-username-filter.patch
+    why: Tests for the username filter patch.
+    upstream: https://github.com/Taxel/PlexTraktSync/pull/2600
+  - file: 0003-progress-only-when-newer-than-plex.patch
+    why: Never let older Trakt progress overwrite newer Plex progress.
+consumers:
+  - where: home2673923/automation:argocd/plextraktsync.yaml
+    what: image zot.joict.nl/forks/plextraktsync
