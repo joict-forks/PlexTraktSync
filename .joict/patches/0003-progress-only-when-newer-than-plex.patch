@@ -1,17 +1,9 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: jorisdejosselin <joris@joict.nl>
-Date: Thu, 3 Dec 2026 15:35:13 +0100
-Subject: [PATCH 3/3] Only apply Trakt playback progress that is newer than
- Plex
+From: fork-fixer <fork-fixer@users.noreply.github.com>
+Date: Sat, 2 Jan 2027 20:40:42 +0000
+Subject: [PATCH] Only apply Trakt playback progress that is newer than
 
-The upstream plugin writes every Trakt paused entry to Plex on every
-sync. Apply an entry only when it is at least 2 %, paused within the
-last 30 days, paused after the item's lastViewedAt in Plex, and the
-item is not playing on Plex right now (nothing is applied when sessions
-cannot be read). Read sync/playback without the HTTP cache, which
-otherwise keeps it for 10 minutes.
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Fork-Patch: 0003-progress-only-when-newer-than-plex.patch
 ---
  plextraktsync/sync/WatchProgressPlugin.py |  86 ++++++++++-
  plextraktsync/trakt/TraktApi.py           |   5 +-
@@ -20,7 +12,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  create mode 100644 tests/test_watch_progress_guards.py
 
 diff --git a/plextraktsync/sync/WatchProgressPlugin.py b/plextraktsync/sync/WatchProgressPlugin.py
-index be947e55..b4989348 100644
+index be947e5..b498934 100644
 --- a/plextraktsync/sync/WatchProgressPlugin.py
 +++ b/plextraktsync/sync/WatchProgressPlugin.py
 @@ -1,6 +1,6 @@
@@ -146,10 +138,10 @@ index be947e55..b4989348 100644
          if progress == 0.0:
              self.logger.warning(
 diff --git a/plextraktsync/trakt/TraktApi.py b/plextraktsync/trakt/TraktApi.py
-index 3b469ade..9fd6cad7 100644
+index 1263868..0ecd700 100644
 --- a/plextraktsync/trakt/TraktApi.py
 +++ b/plextraktsync/trakt/TraktApi.py
-@@ -100,7 +100,10 @@ def watched_movies(self):
+@@ -129,7 +129,10 @@ def watched_movies(self):
      @rate_limit()
      @retry()
      def watch_progress(self):
@@ -163,7 +155,7 @@ index 3b469ade..9fd6cad7 100644
      @rate_limit()
 diff --git a/tests/test_watch_progress_guards.py b/tests/test_watch_progress_guards.py
 new file mode 100644
-index 00000000..52d845a0
+index 0000000..52d845a
 --- /dev/null
 +++ b/tests/test_watch_progress_guards.py
 @@ -0,0 +1,165 @@

@@ -10,12 +10,6 @@ image:
   build_args:
     APP_VERSION: "{release}"
 patches:
-  - file: 0001-watch-username-filter-from-plex-username.patch
-    why: Resolve the watch username filter from PLEX_USERNAME instead of a plex.tv lookup.
-    upstream: https://github.com/Taxel/PlexTraktSync/pull/2600
-  - file: 0002-test-watch-username-filter.patch
-    why: Tests for the username filter patch.
-    upstream: https://github.com/Taxel/PlexTraktSync/pull/2600
   - file: 0003-progress-only-when-newer-than-plex.patch
     why: Never let older Trakt progress overwrite newer Plex progress.
 consumers:
